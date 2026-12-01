@@ -201,8 +201,9 @@ def _map_tool_return(part: messages.ToolReturnPart) -> mcp_types.ToolResultConte
 def _map_user_prompt(part: messages.UserPromptPart) -> Iterator[mcp_types.TextContent | mcp_types.ImageContent]:
     chunks = [part.content] if isinstance(part.content, str) else part.content
     for chunk in chunks:
-        if isinstance(chunk, str):
-            yield mcp_types.TextContent(type='text', text=chunk)
+        if isinstance(chunk, str | messages.TextContent):
+            text = chunk if isinstance(chunk, str) else chunk.content
+            yield mcp_types.TextContent(type='text', text=text)
         elif isinstance(chunk, messages.BinaryContent) and chunk.is_image:
             yield mcp_types.ImageContent.model_validate(
                 {'type': 'image', 'data': chunk.base64, 'mimeType': chunk.media_type}

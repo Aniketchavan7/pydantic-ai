@@ -25,6 +25,8 @@ from pydantic_ai.messages import (
     LoadCapabilityCallPart,
     LoadCapabilityReturnPart,
     RetryFeedbackPart,
+    StructuredContent,
+    TextContent as UserTextContent,
     ThinkingPart,
     ToolCallPart,
     ToolReturnPart,
@@ -483,3 +485,25 @@ A
 </pyai:context>
 A later <pyai:context> element with the same id replaces the earlier one and stays in effect until replaced again.\
 """)
+
+
+def test_user_prompt_text_and_structured_content():
+    """TextContent and StructuredContent in user prompts map to MCP TextContent items."""
+    result = CreateMessageResult(
+        role='assistant', content=TextContent(type='text', text='text content'), model='test-model'
+    )
+    create_message = AsyncMock(return_value=result)
+    agent = Agent(model=MCPSamplingModel(fake_session(create_message)))
+    agent.run_sync(
+        [
+            'prefix',
+            UserTextContent(content='plain text', metadata={'source': 'app'}),
+            StructuredContent({'count': 2}, tag='state'),
+        ]
+    )
+    sampling_messages = create_message.call_args.args[0]
+    assert [(message.role, message.content) for message in sampling_messages] == [
+        ('user', TextContent(type='text', text='prefix')),
+        ('user', TextContent(type='text', text='plain text')),
+        ('user', TextContent(type='text', text='<state>{"count":2}</state>')),
+    ]
